@@ -120,20 +120,30 @@ function renderWeek(view) {
   sameWeekSection.hidden = false;
 }
 
-async function showSameWeek(item) {
+// Offset by the sticky tab bar, which otherwise covers the heading naming the week.
+function scrollToWeek() {
+  const navHeight = document.querySelector('.trail-nav')?.offsetHeight ?? 0;
+  const top = sameWeekHeading.getBoundingClientRect().top + window.scrollY - navHeight - 8;
+  window.scrollTo({ top });
+}
+
+// Returns false when the issue has no release date on file (nothing to anchor a week on).
+async function showSameWeek(item, scroll = false) {
   try {
     const params = new URLSearchParams({ series: item.series, issueNumber: item.issueNumber });
     const res = await fetch(`/api/reading-log/same-week?${params}`);
     if (res.status === 404) {
       sameWeekSection.hidden = true;
       currentWeek = null;
-      return;
+      return false;
     }
     if (!res.ok) throw new Error(`Request failed (${res.status})`);
     const view = await res.json();
     log('same week', view);
     currentWeek = { item };
     renderWeek(view);
+    if (scroll) scrollToWeek();
+    return true;
   } catch (err) {
     log('showSameWeek failed', err);
   }
@@ -147,12 +157,7 @@ async function showWeek(releaseDate, scroll = true) {
     log('week', view);
     currentWeek = { date: releaseDate };
     renderWeek(view);
-    if (scroll) {
-      // Offset by the sticky tab bar, which otherwise covers the heading naming the week.
-      const navHeight = document.querySelector('.trail-nav')?.offsetHeight ?? 0;
-      const top = sameWeekHeading.getBoundingClientRect().top + window.scrollY - navHeight - 8;
-      window.scrollTo({ top });
-    }
+    if (scroll) scrollToWeek();
   } catch (err) {
     log('showWeek failed', err);
   }
@@ -211,7 +216,7 @@ async function loadRecent() {
       recentList.innerHTML = '<li>Nothing logged yet.</li>';
       return;
     }
-    for (const item of items) {
+    items.forEach((item, index) => {
       const li = document.createElement('li');
       li.className = 'pull-card';
       const info = document.createElement('div');
@@ -224,8 +229,22 @@ async function loadRecent() {
       info.appendChild(title);
       info.appendChild(sub);
       li.appendChild(info);
+      if (index === 0) {
+        // The most recent read is where you are in the pile - jump straight to its ship week.
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'secondary';
+        btn.textContent = 'Same week';
+        btn.addEventListener('click', async () => {
+          if (!(await showSameWeek(item, true))) {
+            btn.textContent = 'No release date on file';
+            btn.disabled = true;
+          }
+        });
+        li.appendChild(btn);
+      }
       recentList.appendChild(li);
-    }
+    });
   } catch (err) {
     log('loadRecent failed', err);
   }
