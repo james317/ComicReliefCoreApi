@@ -279,8 +279,6 @@ async function loadItems() {
   } catch (err) {
     log('loadItems failed', err);
     showMessage('Could not load solicitations.', true);
-  } finally {
-    window.dismissSplash?.();
   }
 }
 

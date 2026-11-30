@@ -7,8 +7,8 @@
   const splashSkipBtn = document.getElementById("splashSkip");
   if (!splashEl) return;
 
-  // This is a multi-page app, not a SPA - every nav-bar click to Solicitations is a real
-  // browser navigation that reloads index.html (and this script) from scratch, with no
+  // This is a multi-page app, not a SPA - every nav-bar click to the Reading Log (where the splash lives since 11/30/2026) is a real
+  // browser navigation that reloads that page (and this script) from scratch, with no
   // built-in way to tell "the app just launched" from "the user tabbed back here." A
   // sessionStorage flag adds that distinction: it persists across navigations within the
   // same tab/PWA session but is gone on a fresh tab or a real app relaunch, so the splash

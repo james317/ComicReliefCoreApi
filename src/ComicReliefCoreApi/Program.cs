@@ -295,7 +295,14 @@ using (var scope = app.Services.CreateScope())
         """);
 }
 
-app.UseDefaultFiles();
+// "/" (the home-screen app's start_url) opens the Reading Log, not Solicitations - the tab
+// actually used day to day (11/30/2026). Solicitations stays at /index.html, which every nav
+// bar links to explicitly. Done here rather than via manifest start_url, since an installed
+// iOS home-screen app keeps the start_url it was installed with.
+var defaultFiles = new DefaultFilesOptions();
+defaultFiles.DefaultFileNames.Clear();
+defaultFiles.DefaultFileNames.Add("reading-log.html");
+app.UseDefaultFiles(defaultFiles);
 // This app is deployed and re-checked live constantly during active development - without
 // this, a browser (an iOS home-screen PWA especially - confirmed live 9/2026 to keep
 // serving stale HTML/JS across a full close-and-reopen, worse than a normal Safari tab)

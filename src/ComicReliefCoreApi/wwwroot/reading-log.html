@@ -5,12 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>Reading Log — If You Pull, Don't Miss</title>
 <meta name="theme-color" content="#3a2214" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Don't Miss" />
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+<link rel="icon" href="/icons/favicon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Rye&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
+  <div id="splash" class="splash">
+    <img class="splash-image" src="/images/splash.jpg" alt="" />
+    <div class="splash-scrim"></div>
+    <h1 class="splash-title">If You Pull,<br />Don't Miss</h1>
+    <button id="splashSkip" class="splash-skip" type="button">Skip ›</button>
+  </div>
+
 <nav class="trail-nav">
   <a href="/index.html">Solicitations</a>
   <a href="/pull-list.html">Pull List</a>
@@ -51,6 +64,7 @@
   <h2 class="section-heading">Recently read</h2>
   <ul class="posse-list" id="recentList"></ul>
 </main>
+<script src="/splash.js"></script>
 <script src="/reading-log.js"></script>
 </body>
 </html>

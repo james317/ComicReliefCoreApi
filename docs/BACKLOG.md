@@ -1483,3 +1483,11 @@ Fixes:
 Also: the tab labels looked blurred on iPhone because they sat in iOS's soft-blur band just
 below the status bar. The nav now adds up to 14px of extra top padding, only when a
 safe-area inset exists.
+
+## Reading Log is now the launch tab (11/30/2026)
+The user asked for the Reading Log to show after the splash instead of Solicitations. `/`
+(the manifest's start_url) now serves `reading-log.html` via `DefaultFilesOptions` in
+Program.cs, rather than changing start_url, because an installed iOS home-screen app keeps the
+start_url it was installed with. The splash markup and `splash.js` moved from `index.html` to
+`reading-log.html`, and `reading-log.js` dismisses it once Recently read loads. Solicitations
+is unchanged at `/index.html`, which every nav bar links to explicitly.

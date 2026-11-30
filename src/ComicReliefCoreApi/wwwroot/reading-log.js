@@ -356,5 +356,9 @@ searchInput.addEventListener('keydown', (event) => {
 });
 
 (async () => {
-  await loadRecent();
+  try {
+    await loadRecent();
+  } finally {
+    window.dismissSplash?.();
+  }
 })();
