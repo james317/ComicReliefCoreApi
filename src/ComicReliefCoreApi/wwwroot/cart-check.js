@@ -4,6 +4,7 @@ const cartText = document.getElementById('cartText');
 const checkBtn = document.getElementById('checkBtn');
 const pdfInput = document.getElementById('pdfInput');
 const pdfBtn = document.getElementById('pdfBtn');
+const pastePdfBtn = document.getElementById('pastePdfBtn');
 const candidatesLink = document.getElementById('candidatesLink');
 const message = document.getElementById('message');
 const resultsList = document.getElementById('resultsList');
@@ -200,13 +201,8 @@ async function checkPdf(file) {
   renderResults(results, `Read ${results.length} item${results.length === 1 ? '' : 's'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) from the PDF`);
 }
 
-pdfBtn.addEventListener('click', async () => {
-  const file = pdfInput.files[0];
-  if (!file) {
-    showMessage('Choose the cart PDF first.', true);
-    return;
-  }
-  pdfBtn.disabled = true;
+async function runPdfCheck(file, button) {
+  if (button) button.disabled = true;
   showMessage('Reading the PDF…', false);
   try {
     await checkPdf(file);
@@ -214,7 +210,68 @@ pdfBtn.addEventListener('click', async () => {
     console.error('[cart-check] pdf check failed', err);
     showMessage('Check failed - see the console.', true);
   } finally {
-    pdfBtn.disabled = false;
+    if (button) button.disabled = false;
+  }
+}
+
+pdfBtn.addEventListener('click', async () => {
+  const file = pdfInput.files[0];
+  if (!file) {
+    showMessage('Choose the cart PDF first.', true);
+    return;
+  }
+  await runPdfCheck(file, pdfBtn);
+});
+
+// --- Pasting a PDF (no drag and drop on iPhone) ---------------------------------------
+// Two routes, since browsers differ in what they hand a page: a paste event (long-press >
+// Paste in the box) carries files directly; the Paste PDF button asks the async clipboard
+// API. Either way the PDF goes through the same upload as the file picker. A pasted picture
+// is refused rather than guessed at - it has no text layer to read (12/13/2026).
+const isPdf = (blob) => blob.type === 'application/pdf' || /\.pdf$/i.test(blob.name || '');
+const PICTURE_MESSAGE =
+  'That pasted as a picture, not a PDF - a picture has no text to read. Save the full-page ' +
+  'screenshot as a PDF and copy or upload that instead.';
+
+document.addEventListener('paste', async (event) => {
+  const files = [...(event.clipboardData?.files || [])];
+  const pdf = files.find(isPdf);
+  if (pdf) {
+    event.preventDefault();
+    log('pasted pdf', pdf.name, pdf.size);
+    await runPdfCheck(pdf, null);
+  } else if (files.some((f) => f.type.startsWith('image/'))) {
+    event.preventDefault();
+    showMessage(PICTURE_MESSAGE, true);
+  }
+  // Otherwise it's ordinary text - let it land in the paste box as before.
+});
+
+pastePdfBtn.addEventListener('click', async () => {
+  if (!navigator.clipboard?.read) {
+    showMessage('This browser won\'t hand the clipboard over from a button - long-press in the box below and choose Paste instead.', true);
+    return;
+  }
+  let seenTypes = [];
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      seenTypes.push(...item.types);
+      if (item.types.includes('application/pdf')) {
+        const blob = await item.getType('application/pdf');
+        await runPdfCheck(new File([blob], 'pasted-cart.pdf', { type: 'application/pdf' }), pastePdfBtn);
+        return;
+      }
+    }
+  } catch (err) {
+    log('clipboard read failed', err);
+    showMessage('Couldn\'t read the clipboard - long-press in the box below and choose Paste instead.', true);
+    return;
+  }
+  if (seenTypes.some((t) => t.startsWith('image/'))) {
+    showMessage(PICTURE_MESSAGE, true);
+  } else {
+    // Say what was there - the quickest way to see what an iPhone actually puts on the clipboard.
+    showMessage(`No PDF on the clipboard (found: ${seenTypes.join(', ') || 'nothing'}). Try long-pressing in the box below and choosing Paste.`, true);
   }
 });
 
