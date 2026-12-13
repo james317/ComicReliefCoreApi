@@ -181,7 +181,7 @@ function applyView() {
   } else if (currentView === 'regulars') {
     // Only what still needs attention - series you buy regularly with a solicited issue you
     // haven't ordered. Counted per issue (all covers of one issue = one), not per cover.
-    const regularItems = allItems.filter((item) => item.regular);
+    const regularItems = allItems.filter((item) => item.regular && item.regular.monthsBought >= REGULAR_MIN_MONTHS);
     itemsToRender = regularItems.filter((item) => !groupOrdered(regularItems, item));
     const notOrdered = groupByIssue(itemsToRender).length;
     const ordered = groupByIssue(regularItems).length - notOrdered;

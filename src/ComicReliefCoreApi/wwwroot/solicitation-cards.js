@@ -41,6 +41,10 @@ function splitCreatorsAndDescription(text) {
 }
 
 // "last ordered #41 (Oct 2026), 5 of your last 6 order months"
+// The Regulars view's threshold. Cards mention any earlier purchase; only 2+ of the recent
+// order months reads as "you buy this" / counts in the Regulars view.
+const REGULAR_MIN_MONTHS = 2;
+
 function describeRegular(regular) {
   const parts = [];
   if (regular.lastIssueNumber != null) {
@@ -49,7 +53,9 @@ function describeRegular(regular) {
       : '';
     parts.push(`last ordered #${regular.lastIssueNumber}${when}`);
   }
-  parts.push(`${regular.monthsBought} of your last ${regular.monthsConsidered} order months`);
+  if (regular.monthsBought > 0) {
+    parts.push(`${regular.monthsBought} of your last ${regular.monthsConsidered} order months`);
+  }
   return parts.join(', ');
 }
 
@@ -198,7 +204,8 @@ function issueCard(group) {
   if (regular) {
     const regularLine = document.createElement('div');
     regularLine.className = 'comic-regular';
-    regularLine.textContent = `↻ You buy this: ${describeRegular(regular)}`;
+    const label = regular.monthsBought >= REGULAR_MIN_MONTHS ? 'You buy this' : "You've bought this";
+    regularLine.textContent = `↻ ${label}: ${describeRegular(regular)}`;
     info.appendChild(regularLine);
   }
 

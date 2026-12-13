@@ -34,8 +34,9 @@ public record SolicitationItem(
     bool IsInCheckedCart, RegularPurchase? Regular);
 
 /// <summary>
-/// "You buy this series": it appears in at least two of the user's last six ordering months
-/// (MonthsBought of MonthsConsidered). Counted in months rather than orders so a bi-monthly
+/// "You've bought this series": set for any series in the order history. MonthsBought (of the
+/// last MonthsConsidered ordering months) says how regular it is - 2+ is what the Regulars
+/// view counts as a regular; 0 means only orders older than that window included it. Counted in months rather than orders so a bi-monthly
 /// book still counts and a small add-on order doesn't use up the window. LastIssueNumber /
 /// LastOrderDate are from the most recent order containing the series.
 /// </summary>

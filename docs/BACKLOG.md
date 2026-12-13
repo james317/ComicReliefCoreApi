@@ -1491,3 +1491,14 @@ Program.cs, rather than changing start_url, because an installed iOS home-screen
 start_url it was installed with. The splash markup and `splash.js` moved from `index.html` to
 `reading-log.html`, and `reading-log.js` dismisses it once Recently read loads. Solicitations
 is unchanged at `/index.html`, which every nav bar links to explicitly.
+
+## Cards mention any earlier purchase, not just regulars (12/13/2026)
+Hide Nor Hair #2 sat on Candidates with no purchase line, even though #1 was in order 991536.
+That happened because RegularPurchase was only set for series ordered in at least 2 of the
+last 6 order months. The user pointed out that the minimum hides useful information: a
+one-shot never comes back, and for a series, knowing you bought an earlier issue is the whole
+point. `BuildRegularPurchases` now returns every series in the order history (all of it, not
+just the window), with MonthsBought possibly 1 or 0. Cards say "↻ You buy this" at 2+ months
+and "↻ You've bought this" otherwise, and leave the months count out when it's 0. The
+Regulars view keeps its 2-month filter client-side (`REGULAR_MIN_MONTHS`), so it's still only
+the series you buy regularly.

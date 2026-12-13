@@ -71,10 +71,13 @@ public class SolicitationService : ISolicitationService
         || uncodedCartTitles.Any(t => CartItemIdentity.IsSameSeriesAndIssue(t, item.Title));
 
     private const int RegularMonthsWindow = 6;
-    private const int RegularMinMonths = 2;
 
-    // Per series (CartItemIdentity.SeriesKey), how many of the last RegularMonthsWindow months
-    // with any order included it - only series meeting RegularMinMonths are returned. Months,
+    // Per series (CartItemIdentity.SeriesKey) ever ordered, how many of the last
+    // RegularMonthsWindow months with any order included it (0 if only older orders did).
+    // Every previously bought series is returned, not just regulars (11/13/2026 had a 2-month
+    // minimum; dropped 12/13/2026 at the user's request): a one-shot never comes back, and for a
+    // series, "you bought an earlier issue" is exactly what a card should say. The Regulars
+    // view applies its own 2-month filter client-side. Months,
     // not orders: a bi-monthly book still counts, and small add-on orders between monthly ones
     // don't push real months out of the window. Cancelled lines and facsimile editions never
     // count (a "Batman #423 Facsimile" isn't buying Batman).
@@ -101,10 +104,6 @@ public class SolicitationService : ISolicitationService
                 .Where(recentMonths.Contains)
                 .Distinct()
                 .Count();
-            if (monthsBought < RegularMinMonths)
-            {
-                continue;
-            }
             var latest = series
                 .OrderByDescending(l => long.TryParse(l.OrderId, out var id) ? id : 0)
                 .ThenByDescending(l => IssueNumberParser.TryParseWholeIssueNumber(l.Title))
