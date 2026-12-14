@@ -88,21 +88,41 @@ public sealed class OrdersController : ControllerBase
         return check is null ? NotFound() : Ok(check);
     }
 
-    /// <summary>Same check from a printed DCBS cart page (a Safari full-page PDF) instead of pasted text - see DcbsCartPdfParser.</summary>
+    /// <summary>
+    /// Same check from a printed DCBS cart page (a Safari full-page PDF) instead of pasted text -
+    /// see DcbsCartPdfParser. Takes the PDF either as a multipart form field named "file" (the
+    /// Cart Check page) or as the raw request body (the iPhone Shortcut's "Request Body: File"
+    /// setting, 12/14/2026) - read by hand rather than via an IFormFile parameter, which would
+    /// make [ApiController] reject a non-form body with 415.
+    /// </summary>
     [HttpPost("check-cart-pdf")]
     [RequestSizeLimit(50_000_000)]
-    public async Task<ActionResult<IReadOnlyList<CartLineCheckResult>>> CheckCartPdf(
-        IFormFile? file, CancellationToken cancellationToken)
+    public async Task<ActionResult<IReadOnlyList<CartLineCheckResult>>> CheckCartPdf(CancellationToken cancellationToken)
     {
-        if (file is null || file.Length == 0)
+        var pdf = new MemoryStream();
+        if (Request.HasFormContentType)
+        {
+            var form = await Request.ReadFormAsync(cancellationToken);
+            var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
+            if (file is not null)
+            {
+                await file.CopyToAsync(pdf, cancellationToken);
+            }
+        }
+        else
+        {
+            await Request.Body.CopyToAsync(pdf, cancellationToken);
+        }
+
+        if (pdf.Length == 0)
         {
             return BadRequest("File is required.");
         }
+        pdf.Position = 0;
 
         try
         {
-            await using var stream = file.OpenReadStream();
-            var results = await _orders.CheckCartPdfAsync(stream, cancellationToken);
+            var results = await _orders.CheckCartPdfAsync(pdf, cancellationToken);
             return results.Count == 0
                 ? BadRequest("No cart items found in that PDF - is it a printed DCBS cart page?")
                 : Ok(results);

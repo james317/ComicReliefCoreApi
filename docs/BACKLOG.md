@@ -1514,3 +1514,7 @@ the checked cart. Then it opens `/cart-check.html?last=1`. New `GET /api/orders/
 (`RecheckSavedCartAsync`) re-runs the duplicate check on the saved cart, without re-saving it,
 and returns it with its CheckedAt. The page shows that time, so a failed upload can't pass off
 an older cart as the new one.
+
+The Shortcut as actually built sends "Request Body: File", which is the raw PDF as the body
+rather than a form field. `check-cart-pdf` now reads the request by hand and accepts either a
+multipart `file` field or a raw body.
