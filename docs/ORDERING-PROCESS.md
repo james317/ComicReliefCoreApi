@@ -93,7 +93,18 @@ Quoted directly rather than paraphrased, since the exact phrase
    and opens Cart Check with the results. Pasting the PDF was tried first
    and doesn't work: iOS Safari hides a PDF on the clipboard from web pages.
    Pasting the cart text still works. A plain picture screenshot can't be
-   read. It flags anything already in synced order history (same series,
+   read. The Shortcut as actually built and confirmed working 12/14/2026, sharing the
+   saved cart PDF from Files:
+   - Receive **any** input from the **Share Sheet**. With "PDFs" only, it didn't
+     appear in the share sheet at all.
+   - **Get Contents of URL**: `POST .../api/orders/check-cart-pdf`, Request Body
+     **File**, File = Shortcut Input **with its type set to PDF**. Without that,
+     Shortcuts converted the PDF to the first accepted type (Images) and sent a
+     HEIC/PNG, which the app rejects.
+   - **Open URLs**: `.../cart-check.html?last=1`, with nothing else in the field.
+     A stray "Contents of URL" variable got added there once.
+   - Cart Check's status card shows the last checked cart's time. It turns red with
+     what was received when the newest upload failed. It flags anything already in synced order history (same series,
    exact issue number, current volume only) and any item in the cart more
    than once - the November 2026 cart had W0rldtr33 #24 at qty 2 where every
    prior issue was qty 1. Sync order history first so the latest order
