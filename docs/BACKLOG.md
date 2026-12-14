@@ -1525,3 +1525,40 @@ now always shows a status card with the last checked cart's time and counts. The
 attempt (in-memory `CartUploadLog`: time, content type, size, error) is included in
 `GET checked-cart`, and a failure newer than the saved cart turns the card red with what was
 received. `?last=1` still renders the full results, and only when the newest upload didn't fail.
+
+## Cart Check reads screenshots by OCR (12/14/2026)
+The Shortcut only worked from a PDF saved to Files, which defeats its purpose. The screenshot
+editor shares a picture. `check-cart-pdf` now takes PNG, JPEG and HEIC pictures, plus PDFs with
+no text layer: a PDF whose text parse finds nothing falls back to OCR (`CheckCartFileAsync`).
+
+How it works:
+- `CartImageReader` shells out to command-line tools installed in the Docker runtime stage:
+  `heif-convert` for HEIC, then netpbm for grayscale and invert (the cart is light text on
+  navy), then `tesseract --psm 11`. PDFs go through `pdftoppm -gray` first.
+- ImageSharp was rejected: 3.1.x has open advisories, and 3.2 needs a license key at build time.
+- The picture is OCR'd in 2400px strips with 200px overlap, because Fly has 256MB. A whole
+  full-page capture in color peaked at 233MB; a strip peaks at about 50MB. Each word is kept by
+  the strip that owns its middle, and reading stops at "Cart Total:".
+- `DcbsCartImageParser` places the columns from the Title/Price/Quantity/Total header. With no
+  header (a screenshot scrolled past it), it uses the "Remove from cart" links and the two
+  dollar-amount columns instead. Rows end at each "Remove from cart" line.
+- Quantity = Total / Price, because the white quantity box mostly doesn't OCR. If neither
+  amount reads, it assumes 1 and says so.
+- `ConfirmScannedItemsAsync` checks each code against the solicitation list: exact match,
+  else the unique code within edit distance 2, else a unique normalized title. A match swaps in
+  DCBS's own title and code. No match keeps the OCR text with a warning.
+- Warnings are stored in the new `CheckedCartLines.Warning` column (hand-written ALTER TABLE),
+  so they survive to the `?last=1` page the Shortcut opens.
+
+Measured on the real December cart (1320x13080 full-page capture, 19 items): PNG, JPEG, HEIC
+and picture-only PDF each read all 19 items in 2.5-4s, and every code matched a solicitation.
+The PNG also got all 19 prices and quantities; JPEG and picture-PDF lost a few quantities to
+the assumed-1 note. Two OCR failures shaped the design:
+- Tesseract's default page layout (psm 3) merged a title line with the price box beside it,
+  garbling "$3.09" into "83.08". Sparse-text mode (psm 11) fixed that.
+- In one strip, psm 3 lost a whole "Remove" word, merging two items. The parser now also accepts
+  "from cart" as a row end, and splits a row that still holds two codes at the first code.
+
+Single-screen screenshots read correctly but only check the items visible, and still replace
+the saved checked cart.
+

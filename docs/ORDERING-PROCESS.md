@@ -92,15 +92,20 @@ Quoted directly rather than paraphrased, since the exact phrase
    **Check DCBS Cart** iPhone Shortcut (added 12/14/2026), which uploads it
    and opens Cart Check with the results. Pasting the PDF was tried first
    and doesn't work: iOS Safari hides a PDF on the clipboard from web pages.
-   Pasting the cart text still works. A plain picture screenshot can't be
-   read. The Shortcut as actually built and confirmed working 12/14/2026, sharing the
+   Pasting the cart text still works. Since 12/14/2026 a picture screenshot
+   (PNG/JPEG/HEIC, or a PDF holding only a picture) works too, read by OCR and
+   matched against DCBS's solicitations. So the Shortcut can be run straight
+   from the screenshot editor, without saving to Files first. A full-page
+   capture is best; a normal one-screen screenshot only checks the items it
+   shows, and it replaces the saved checked cart all the same. The Shortcut as actually built and confirmed working 12/14/2026, sharing the
    saved cart PDF from Files:
    - Receive **any** input from the **Share Sheet**. With "PDFs" only, it didn't
      appear in the share sheet at all.
    - **Get Contents of URL**: `POST .../api/orders/check-cart-pdf`, Request Body
      **File**, File = Shortcut Input **with its type set to PDF**. Without that,
      Shortcuts converted the PDF to the first accepted type (Images) and sent a
-     HEIC/PNG, which the app rejects.
+     HEIC/PNG, which the app rejected at the time. Since the OCR (12/14/2026)
+     either form reads, so the type setting no longer matters.
    - **Open URLs**: `.../cart-check.html?last=1`, with nothing else in the field.
      A stray "Contents of URL" variable got added there once.
    - Cart Check's status card shows the last checked cart's time. It turns red with

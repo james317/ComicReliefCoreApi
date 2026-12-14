@@ -13,11 +13,14 @@ public class CheckedCartLine
     /// <summary>The item's title as read off the cart (or the pasted line, price/qty text and all).</summary>
     public required string Title { get; set; }
 
-    /// <summary>Only known when the cart came from a PDF.</summary>
+    /// <summary>Only known when the cart came from a PDF or screenshot.</summary>
     public string? ProductCode { get; set; }
 
-    /// <summary>Only known when the cart came from a PDF.</summary>
+    /// <summary>Only known when the cart came from a PDF or screenshot.</summary>
     public int? Quantity { get; set; }
+
+    /// <summary>Set when the line came from a screenshot and something about it couldn't be read for sure.</summary>
+    public string? Warning { get; set; }
 
     public DateTime CheckedAt { get; set; }
 }

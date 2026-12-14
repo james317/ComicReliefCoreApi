@@ -52,8 +52,8 @@ public record DcbsShipmentSummary(string ShipmentId, string PacklistNumber, Date
 /// </summary>
 public record DcbsShipmentLine(string ProductCode, string Title);
 
-/// <summary>One line read off a printed DCBS cart page - Quantity/UnitPrice null when that column couldn't be read for the row.</summary>
-public record DcbsCartPdfItem(string Title, string ProductCode, int? Quantity, decimal? UnitPrice);
+/// <summary>One line read off a DCBS cart page (PDF text layer, or OCR of a screenshot) - Quantity/UnitPrice null when that column couldn't be read for the row; ProductCode null when OCR couldn't make one out.</summary>
+public record DcbsCartPdfItem(string Title, string? ProductCode, int? Quantity, decimal? UnitPrice);
 
 /// <summary>
 /// One item from a publisher's current-preorders listing page (/products/&lt;slug&gt;/&lt;id&gt;).

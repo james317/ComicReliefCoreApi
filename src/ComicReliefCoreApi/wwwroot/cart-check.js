@@ -74,7 +74,7 @@ function hasExtraCopies(lineResult) {
 }
 
 function needsLook(lineResult) {
-  return hasDuplicate(lineResult) || hasExtraCopies(lineResult);
+  return hasDuplicate(lineResult) || hasExtraCopies(lineResult) || !!lineResult.warning;
 }
 
 function renderLineResult(lineResult) {
@@ -102,6 +102,13 @@ function renderLineResult(lineResult) {
     code.className = 'pull-meta';
     code.textContent = `${lineResult.productCode}${lineResult.quantity != null ? ` · Qty ${lineResult.quantity}` : ''}`;
     info.appendChild(code);
+  }
+
+  if (lineResult.warning) {
+    const readWarning = document.createElement('div');
+    readWarning.className = 'pull-meta';
+    readWarning.textContent = lineResult.warning;
+    info.appendChild(readWarning);
   }
 
   if (hasExtraCopies(lineResult)) {
@@ -166,6 +173,8 @@ function renderResults(results, summaryPrefix) {
   const problems = [];
   if (duplicates > 0) problems.push(`${duplicates} may already be ordered`);
   if (extraCopies > 0) problems.push(`${extraCopies} ${extraCopies === 1 ? 'has' : 'have'} more than one copy`);
+  const unconfirmed = results.filter((r) => r.warning).length;
+  if (unconfirmed > 0) problems.push(`${unconfirmed} couldn't be fully read from the screenshot`);
   showMessage(
     problems.length > 0
       ? `${summaryPrefix} — ${problems.join(', ')}. See below.`
@@ -198,13 +207,13 @@ async function checkPdf(file) {
   const results = await res.json();
   log('pdf results', results.length);
   const copies = results.reduce((sum, r) => sum + (r.quantity ?? 0), 0);
-  renderResults(results, `Read ${results.length} item${results.length === 1 ? '' : 's'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) from the PDF`);
+  renderResults(results, `Read ${results.length} item${results.length === 1 ? '' : 's'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) from the file`);
   loadLastChecked(false);
 }
 
 async function runPdfCheck(file, button) {
   if (button) button.disabled = true;
-  showMessage('Reading the PDF…', false);
+  showMessage('Reading the cart…', false);
   try {
     await checkPdf(file);
   } catch (err) {
@@ -218,7 +227,7 @@ async function runPdfCheck(file, button) {
 pdfBtn.addEventListener('click', async () => {
   const file = pdfInput.files[0];
   if (!file) {
-    showMessage('Choose the cart PDF first.', true);
+    showMessage('Choose the cart PDF or screenshot first.', true);
     return;
   }
   await runPdfCheck(file, pdfBtn);

@@ -18,12 +18,15 @@ public class OrderSnapshotService : IOrderSnapshotService
     private readonly IDcbsSolicitationStore _solicitationStore;
     private readonly IPullListService _pullList;
     private readonly ICheckedCartStore _checkedCart;
+    private readonly ICartImageReader _imageReader;
     private readonly ILogger<OrderSnapshotService> _logger;
 
     public OrderSnapshotService(
         IDcbsClient dcbs, IDcbsOrderSnapshotStore store, IDcbsSolicitationStore solicitationStore,
-        IPullListService pullList, ICheckedCartStore checkedCart, ILogger<OrderSnapshotService> logger)
+        IPullListService pullList, ICheckedCartStore checkedCart, ICartImageReader imageReader,
+        ILogger<OrderSnapshotService> logger)
     {
+        _imageReader = imageReader;
         _dcbs = dcbs;
         _store = store;
         _solicitationStore = solicitationStore;
@@ -227,12 +230,101 @@ public class OrderSnapshotService : IOrderSnapshotService
 
     public Task<IReadOnlyList<CartLineCheckResult>> CheckCartForDuplicatesAsync(
         IReadOnlyList<string> pastedLines, CancellationToken ct = default) =>
-        CheckCartLinesAsync(pastedLines.Select(l => (l, (string?)null, (int?)null)).ToList(), ct);
+        CheckCartLinesAsync(pastedLines.Select(l => (l, (string?)null, (int?)null, (string?)null)).ToList(), ct);
 
-    public async Task<IReadOnlyList<CartLineCheckResult>> CheckCartPdfAsync(Stream pdf, CancellationToken ct = default)
+    public async Task<IReadOnlyList<CartLineCheckResult>> CheckCartFileAsync(byte[] file, CancellationToken ct = default)
     {
-        var items = DcbsCartPdfParser.Parse(pdf);
-        return await CheckCartLinesAsync(items.Select(i => (i.Title, (string?)i.ProductCode, i.Quantity)).ToList(), ct);
+        IReadOnlyList<(string, string?, int?, string?)> lines;
+        if (file.Length >= 4 && file[0] == '%' && file[1] == 'P' && file[2] == 'D' && file[3] == 'F')
+        {
+            var items = DcbsCartPdfParser.Parse(new MemoryStream(file));
+            lines = items.Count > 0
+                ? items.Select(i => (i.Title, i.ProductCode, i.Quantity, (string?)null)).ToList()
+                // No text layer to read (e.g. a screenshot saved into a PDF as a picture): OCR it.
+                : await ConfirmScannedItemsAsync(await _imageReader.ReadPdfAsPicturesAsync(file, ct), ct);
+        }
+        else
+        {
+            lines = await ConfirmScannedItemsAsync(await _imageReader.ReadImageAsync(file, ct), ct);
+        }
+        return await CheckCartLinesAsync(lines, ct);
+    }
+
+    // OCR'd cart lines, each matched to the solicited item it really is: exact product code;
+    // else the nearest solicited code within two misread characters (unique best only); else
+    // a solicited title that normalizes the same. A match swaps in the solicitation's own
+    // title and code (no OCR typos downstream). No match keeps what OCR read, with a warning.
+    private async Task<IReadOnlyList<(string, string?, int?, string?)>> ConfirmScannedItemsAsync(
+        IReadOnlyList<DcbsCartPdfItem> items, CancellationToken ct)
+    {
+        var solicited = (await _solicitationStore.GetAllAsync(ct))
+            .Select(s => (Code: s.Item.ProductCode.ToUpperInvariant(), s.Item.Title))
+            .DistinctBy(s => s.Code)
+            .ToList();
+        var byCode = solicited.ToDictionary(s => s.Code, s => s.Title, StringComparer.Ordinal);
+
+        var lines = new List<(string, string?, int?, string?)>();
+        foreach (var item in items)
+        {
+            (string Code, string Title)? match = null;
+            if (item.ProductCode is { } code)
+            {
+                if (byCode.TryGetValue(code, out var exactTitle))
+                {
+                    match = (code, exactTitle);
+                }
+                else
+                {
+                    var nearest = solicited
+                        .Where(s => Math.Abs(s.Code.Length - code.Length) <= 1)
+                        .Select(s => (s.Code, s.Title, Distance: EditDistance(s.Code, code)))
+                        .Where(s => s.Distance <= 2)
+                        .OrderBy(s => s.Distance)
+                        .ToList();
+                    if (nearest.Count > 0 && (nearest.Count == 1 || nearest[1].Distance > nearest[0].Distance))
+                    {
+                        match = (nearest[0].Code, nearest[0].Title);
+                    }
+                }
+            }
+            if (match is null && item.Title.Length > 0)
+            {
+                var normalized = TitleNormalizer.Normalize(item.Title);
+                var byTitle = solicited.Where(s => TitleNormalizer.Normalize(s.Title) == normalized).ToList();
+                if (byTitle.Count == 1)
+                {
+                    match = (byTitle[0].Code, byTitle[0].Title);
+                }
+            }
+
+            // The quantity box rarely OCRs, so quantity comes from Total / Price; when neither
+            // reads, assume the usual 1 copy but say so rather than guess silently.
+            var quantity = item.Quantity ?? 1;
+            var quantityNote = item.Quantity is null ? "Quantity couldn't be read from the screenshot - assumed 1." : null;
+
+            lines.Add(match is { } m
+                ? (m.Title, m.Code, quantity, quantityNote)
+                : (item.Title.Length > 0 ? item.Title : item.ProductCode!, item.ProductCode, quantity,
+                    "Read from the screenshot but not matched to anything DCBS is soliciting - it may have been misread; check it against your cart."
+                    + (quantityNote is null ? "" : " " + quantityNote)));
+        }
+        return lines;
+    }
+
+    private static int EditDistance(string a, string b)
+    {
+        var previous = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (var i = 1; i <= a.Length; i++)
+        {
+            var current = new int[b.Length + 1];
+            current[0] = i;
+            for (var j = 1; j <= b.Length; j++)
+            {
+                current[j] = Math.Min(Math.Min(current[j - 1] + 1, previous[j] + 1), previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            }
+            previous = current;
+        }
+        return previous[b.Length];
     }
 
     public async Task<SavedCartCheck?> RecheckSavedCartAsync(CancellationToken ct = default)
@@ -243,12 +335,12 @@ public class OrderSnapshotService : IOrderSnapshotService
             return null;
         }
         var results = await CheckCartLinesAsync(
-            saved.Select(l => (l.Title, l.ProductCode, l.Quantity)).ToList(), ct, saveAsCheckedCart: false);
+            saved.Select(l => (l.Title, l.ProductCode, l.Quantity, l.Warning)).ToList(), ct, saveAsCheckedCart: false);
         return new SavedCartCheck(saved[0].CheckedAt, results);
     }
 
     private async Task<IReadOnlyList<CartLineCheckResult>> CheckCartLinesAsync(
-        IReadOnlyList<(string Line, string? ProductCode, int? Quantity)> cartLines, CancellationToken ct,
+        IReadOnlyList<(string Line, string? ProductCode, int? Quantity, string? Warning)> cartLines, CancellationToken ct,
         bool saveAsCheckedCart = true)
     {
         var allLines = await _store.GetAllFullLinesAsync(ct);
@@ -257,7 +349,7 @@ public class OrderSnapshotService : IOrderSnapshotService
             s => s.Item.ProductCode.ToUpperInvariant(), s => s, StringComparer.Ordinal);
 
         var results = new List<CartLineCheckResult>();
-        foreach (var (rawLine, productCode, quantity) in cartLines)
+        foreach (var (rawLine, productCode, quantity, warning) in cartLines)
         {
             var line = rawLine.Trim();
             if (line.Length == 0)
@@ -276,7 +368,7 @@ public class OrderSnapshotService : IOrderSnapshotService
                 .OrderByDescending(m => m.OrderDate)
                 .ToList();
 
-            results.Add(new CartLineCheckResult(rawLine, matches, productCode, quantity));
+            results.Add(new CartLineCheckResult(rawLine, matches, productCode, quantity, warning));
         }
 
         // Kept as "the last cart checked" so the Candidates tab can mark what's in it - but not
@@ -285,7 +377,7 @@ public class OrderSnapshotService : IOrderSnapshotService
         {
             var checkedAt = DateTime.UtcNow;
             await _checkedCart.ReplaceAsync(results
-                .Select(r => new CheckedCartLine { Title = r.PastedLine.Trim(), ProductCode = r.ProductCode, Quantity = r.Quantity, CheckedAt = checkedAt })
+                .Select(r => new CheckedCartLine { Title = r.PastedLine.Trim(), ProductCode = r.ProductCode, Quantity = r.Quantity, Warning = r.Warning, CheckedAt = checkedAt })
                 .ToList(), ct);
         }
 

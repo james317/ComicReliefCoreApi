@@ -100,8 +100,9 @@ public sealed class OrdersController : ControllerBase
     }
 
     /// <summary>
-    /// Same check from a printed DCBS cart page (a Safari full-page PDF) instead of pasted text -
-    /// see DcbsCartPdfParser. Takes the PDF either as a multipart form field named "file" (the
+    /// Same check from a DCBS cart page instead of pasted text: a Safari full-page PDF, or a
+    /// screenshot picture (PNG/JPEG/HEIC, read by OCR - see IOrderSnapshotService.CheckCartFileAsync;
+    /// the route keeps its "-pdf" name since the iPhone Shortcut posts to it). Takes the file either as a multipart form field named "file" (the
     /// Cart Check page) or as the raw request body (the iPhone Shortcut's "Request Body: File"
     /// setting, 12/14/2026) - read by hand rather than via an IFormFile parameter, which would
     /// make [ApiController] reject a non-form body with 415.
@@ -137,14 +138,12 @@ public sealed class OrdersController : ControllerBase
         {
             return Fail("File is required.");
         }
-        pdf.Position = 0;
-
         try
         {
-            var results = await _orders.CheckCartPdfAsync(pdf, cancellationToken);
+            var results = await _orders.CheckCartFileAsync(pdf.ToArray(), cancellationToken);
             if (results.Count == 0)
             {
-                return Fail("No cart items found in that PDF - is it a printed DCBS cart page?");
+                return Fail("No cart items found - is it a DCBS cart page (full-page PDF or screenshot)?");
             }
             _uploads.Record(new CartUploadAttempt(DateTime.UtcNow, contentType, pdf.Length, true, null));
             return Ok(results);

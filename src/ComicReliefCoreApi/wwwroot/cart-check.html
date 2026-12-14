@@ -36,18 +36,19 @@
     <span id="lastCheckText"></span>
   </div>
 
-  <h2 class="section-heading">Upload a cart PDF</h2>
+  <h2 class="section-heading">Upload a cart PDF or screenshot</h2>
   <p class="page-intro">
-    On DCBS's cart page in Safari, take a screenshot, choose <strong>Full Page</strong>, and
-    save it as a PDF. Uploading it also checks each item's quantity.
+    On DCBS's cart page in Safari, take a screenshot and choose <strong>Full Page</strong>.
+    A saved PDF reads exactly; a screenshot picture is read by text recognition, with each
+    item confirmed against what DCBS is soliciting. Either way each item's quantity is checked too.
   </p>
   <div class="clz-upload-row">
-    <input type="file" id="pdfInput" accept="application/pdf,.pdf" />
-    <button type="button" id="pdfBtn">Check PDF</button>
+    <input type="file" id="pdfInput" accept="application/pdf,.pdf,image/*" />
+    <button type="button" id="pdfBtn">Check</button>
   </div>
   <p class="page-intro">
-    On iPhone, the <strong>Check DCBS Cart</strong> Shortcut skips this step: share the PDF to
-    it and it opens this page with the results.
+    On iPhone, the <strong>Check DCBS Cart</strong> Shortcut skips this step: share the
+    screenshot (or PDF) to it and it opens this page with the results.
   </p>
 
   <h2 class="section-heading">Or paste the cart</h2>

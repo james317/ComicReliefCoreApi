@@ -15,6 +15,12 @@ COPY src/ComicReliefCoreApi.App/ src/ComicReliefCoreApi.App/
 RUN dotnet publish src/ComicReliefCoreApi/ComicReliefCoreApi.csproj -c Release -o /app --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+# Cart Check reads screenshot pictures by OCR (see CartImageReader): tesseract does the
+# reading, netpbm converts/inverts PNG and JPEG, heif-convert handles iPhone HEIC photos,
+# and pdftoppm renders PDFs that are only a picture of the page.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng netpbm libheif-examples poppler-utils \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 

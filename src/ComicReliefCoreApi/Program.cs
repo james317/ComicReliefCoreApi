@@ -33,6 +33,7 @@ builder.Services.AddScoped<ISolicitationService, SolicitationService>();
 builder.Services.AddScoped<IDcbsOrderSnapshotStore, DcbsOrderSnapshotStore>();
 builder.Services.AddScoped<IOrderSnapshotService, OrderSnapshotService>();
 builder.Services.AddScoped<ICheckedCartStore, CheckedCartStore>();
+builder.Services.AddSingleton<ICartImageReader, CartImageReader>();
 builder.Services.AddSingleton<ComicReliefCoreApi.Services.CartUploadLog>();
 builder.Services.AddScoped<IIssueContinuityService, IssueContinuityService>();
 builder.Services.AddScoped<IShipmentTrackingService, ShipmentTrackingService>();
@@ -294,6 +295,16 @@ using (var scope = app.Services.CreateScope())
             "CheckedAt" TEXT NOT NULL
         )
         """);
+    // Added 12/14/2026 with screenshot (OCR) cart checks: the "couldn't be read for sure" note
+    // has to survive to the ?last=1 view the iPhone Shortcut opens. Same ALTER TABLE treatment.
+    try
+    {
+        db.Database.ExecuteSqlRaw("ALTER TABLE CheckedCartLines ADD COLUMN Warning TEXT NULL");
+    }
+    catch (Exception ex) when (ex.Message.Contains("duplicate column", StringComparison.OrdinalIgnoreCase))
+    {
+        // Already applied.
+    }
 }
 
 // "/" (the home-screen app's start_url) opens the Reading Log, not Solicitations - the tab
