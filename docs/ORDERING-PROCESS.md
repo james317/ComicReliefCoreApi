@@ -88,10 +88,12 @@ Quoted directly rather than paraphrased, since the exact phrase
    submitting a cart as a new order duplicated titles already on an open
    order, and DCBS couldn't undo it - customer service had to). Once the
    cart is built, save DCBS's cart page as a Safari **Full Page** screenshot
-   PDF and upload it on the app's **Cart Check** tab, or copy the PDF and
-   paste it there (Paste PDF button, or long-press > Paste in the text box;
-   added 12/13/2026 since there's no drag and drop on iPhone). Pasting the
-   cart text still works too. A plain picture screenshot can't be read. It flags anything already in synced order history (same series,
+   PDF and upload it on the app's **Cart Check** tab, or share it to the
+   **Check DCBS Cart** iPhone Shortcut (added 12/14/2026), which uploads it
+   and opens Cart Check with the results. Pasting the PDF was tried first
+   and doesn't work: iOS Safari hides a PDF on the clipboard from web pages.
+   Pasting the cart text still works. A plain picture screenshot can't be
+   read. It flags anything already in synced order history (same series,
    exact issue number, current volume only) and any item in the cart more
    than once - the November 2026 cart had W0rldtr33 #24 at qty 2 where every
    prior issue was qty 1. Sync order history first so the latest order

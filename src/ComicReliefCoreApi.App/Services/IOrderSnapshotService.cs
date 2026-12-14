@@ -91,7 +91,17 @@ public interface IOrderSnapshotService
 
     /// <summary>Same check, reading the items (title, product code, quantity) off a printed DCBS cart page - see DcbsCartPdfParser. Empty when no cart items were found in the PDF.</summary>
     Task<IReadOnlyList<CartLineCheckResult>> CheckCartPdfAsync(Stream pdf, CancellationToken ct = default);
+
+    /// <summary>
+    /// The last cart checked (see ICheckedCartStore), checked again against current order
+    /// history without re-saving it - how the Cart Check page shows a result for a PDF sent by
+    /// the iPhone Shortcut, which posts the file and then just opens the page. Null if no cart
+    /// has been checked yet.
+    /// </summary>
+    Task<SavedCartCheck?> RecheckSavedCartAsync(CancellationToken ct = default);
 }
+
+public record SavedCartCheck(DateTime CheckedAt, IReadOnlyList<CartLineCheckResult> Results);
 
 /// <summary>DCBS bounced the stored session cookie to its login page - nothing could be synced. The fix is a fresh cookie on the DCBS Session tab.</summary>
 public sealed class DcbsSessionExpiredException : Exception

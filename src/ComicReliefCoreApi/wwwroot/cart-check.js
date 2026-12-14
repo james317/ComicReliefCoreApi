@@ -4,7 +4,6 @@ const cartText = document.getElementById('cartText');
 const checkBtn = document.getElementById('checkBtn');
 const pdfInput = document.getElementById('pdfInput');
 const pdfBtn = document.getElementById('pdfBtn');
-const pastePdfBtn = document.getElementById('pastePdfBtn');
 const candidatesLink = document.getElementById('candidatesLink');
 const message = document.getElementById('message');
 const resultsList = document.getElementById('resultsList');
@@ -223,57 +222,34 @@ pdfBtn.addEventListener('click', async () => {
   await runPdfCheck(file, pdfBtn);
 });
 
-// --- Pasting a PDF (no drag and drop on iPhone) ---------------------------------------
-// Two routes, since browsers differ in what they hand a page: a paste event (long-press >
-// Paste in the box) carries files directly; the Paste PDF button asks the async clipboard
-// API. Either way the PDF goes through the same upload as the file picker. A pasted picture
-// is refused rather than guessed at - it has no text layer to read (12/13/2026).
-const isPdf = (blob) => blob.type === 'application/pdf' || /\.pdf$/i.test(blob.name || '');
-const PICTURE_MESSAGE =
-  'That pasted as a picture, not a PDF - a picture has no text to read. Save the full-page ' +
-  'screenshot as a PDF and copy or upload that instead.';
-
-document.addEventListener('paste', async (event) => {
-  const files = [...(event.clipboardData?.files || [])];
-  const pdf = files.find(isPdf);
-  if (pdf) {
-    event.preventDefault();
-    log('pasted pdf', pdf.name, pdf.size);
-    await runPdfCheck(pdf, null);
-  } else if (files.some((f) => f.type.startsWith('image/'))) {
-    event.preventDefault();
-    showMessage(PICTURE_MESSAGE, true);
-  }
-  // Otherwise it's ordinary text - let it land in the paste box as before.
-});
-
-pastePdfBtn.addEventListener('click', async () => {
-  if (!navigator.clipboard?.read) {
-    showMessage('This browser won\'t hand the clipboard over from a button - long-press in the box below and choose Paste instead.', true);
-    return;
-  }
-  let seenTypes = [];
+// --- Results from the iPhone Shortcut ----------------------------------------------------
+// The "Check DCBS Cart" Shortcut posts the shared PDF to check-cart-pdf (which saves it as the
+// checked cart) and then opens this page with ?last=1, so show that saved cart's check here.
+// Pasting a PDF was tried first (12/13/2026) - iOS Safari doesn't expose a PDF on the
+// clipboard to a web page at all, by button or by long-press Paste.
+async function showLastChecked() {
   try {
-    for (const item of await navigator.clipboard.read()) {
-      seenTypes.push(...item.types);
-      if (item.types.includes('application/pdf')) {
-        const blob = await item.getType('application/pdf');
-        await runPdfCheck(new File([blob], 'pasted-cart.pdf', { type: 'application/pdf' }), pastePdfBtn);
-        return;
-      }
+    const res = await fetch('/api/orders/checked-cart');
+    if (res.status === 404) {
+      showMessage('No cart has been checked yet.', true);
+      return;
     }
+    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    const check = await res.json();
+    const when = new Date(check.checkedAt).toLocaleString();
+    const copies = check.results.reduce((sum, r) => sum + (r.quantity ?? 0), 0);
+    renderResults(check.results,
+      `Cart checked ${when}: ${check.results.length} item${check.results.length === 1 ? '' : 's'}` +
+      (copies > 0 ? ` (${copies} ${copies === 1 ? 'copy' : 'copies'})` : ''));
   } catch (err) {
-    log('clipboard read failed', err);
-    showMessage('Couldn\'t read the clipboard - long-press in the box below and choose Paste instead.', true);
-    return;
+    console.error('[cart-check] loading last check failed', err);
+    showMessage('Could not load the last checked cart.', true);
   }
-  if (seenTypes.some((t) => t.startsWith('image/'))) {
-    showMessage(PICTURE_MESSAGE, true);
-  } else {
-    // Say what was there - the quickest way to see what an iPhone actually puts on the clipboard.
-    showMessage(`No PDF on the clipboard (found: ${seenTypes.join(', ') || 'nothing'}). Try long-pressing in the box below and choosing Paste.`, true);
-  }
-});
+}
+
+if (new URLSearchParams(location.search).has('last')) {
+  showLastChecked();
+}
 
 checkBtn.addEventListener('click', async () => {
   if (!cartText.value.trim()) {

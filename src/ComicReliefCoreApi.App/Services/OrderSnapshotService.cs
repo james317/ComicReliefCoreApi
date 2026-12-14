@@ -235,8 +235,21 @@ public class OrderSnapshotService : IOrderSnapshotService
         return await CheckCartLinesAsync(items.Select(i => (i.Title, (string?)i.ProductCode, i.Quantity)).ToList(), ct);
     }
 
+    public async Task<SavedCartCheck?> RecheckSavedCartAsync(CancellationToken ct = default)
+    {
+        var saved = await _checkedCart.GetAsync(ct);
+        if (saved.Count == 0)
+        {
+            return null;
+        }
+        var results = await CheckCartLinesAsync(
+            saved.Select(l => (l.Title, l.ProductCode, l.Quantity)).ToList(), ct, saveAsCheckedCart: false);
+        return new SavedCartCheck(saved[0].CheckedAt, results);
+    }
+
     private async Task<IReadOnlyList<CartLineCheckResult>> CheckCartLinesAsync(
-        IReadOnlyList<(string Line, string? ProductCode, int? Quantity)> cartLines, CancellationToken ct)
+        IReadOnlyList<(string Line, string? ProductCode, int? Quantity)> cartLines, CancellationToken ct,
+        bool saveAsCheckedCart = true)
     {
         var allLines = await _store.GetAllFullLinesAsync(ct);
         var solicited = await _solicitationStore.GetAllAsync(ct);
@@ -268,7 +281,7 @@ public class OrderSnapshotService : IOrderSnapshotService
 
         // Kept as "the last cart checked" so the Candidates tab can mark what's in it - but not
         // when nothing was read (an unrecognized PDF), which would wipe a real saved cart.
-        if (results.Count > 0)
+        if (saveAsCheckedCart && results.Count > 0)
         {
             var checkedAt = DateTime.UtcNow;
             await _checkedCart.ReplaceAsync(results

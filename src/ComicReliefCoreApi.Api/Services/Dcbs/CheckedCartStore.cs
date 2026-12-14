@@ -31,5 +31,5 @@ public class CheckedCartStore : ICheckedCartStore
     }
 
     public async Task<IReadOnlyList<CheckedCartLine>> GetAsync(CancellationToken ct = default) =>
-        await _db.CheckedCartLines.AsNoTracking().ToListAsync(ct);
+        await _db.CheckedCartLines.AsNoTracking().OrderBy(l => l.Id).ToListAsync(ct);
 }

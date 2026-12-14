@@ -1502,3 +1502,15 @@ just the window), with MonthsBought possibly 1 or 0. Cards say "↻ You buy this
 and "↻ You've bought this" otherwise, and leave the months count out when it's 0. The
 Regulars view keeps its 2-month filter client-side (`REGULAR_MIN_MONTHS`), so it's still only
 the series you buy regularly.
+
+## Cart Check from an iPhone Shortcut (12/14/2026)
+Pasting a cart PDF into Cart Check (added 12/13) doesn't work on iPhone. iOS Safari doesn't
+expose a PDF on the clipboard to a web page: `navigator.clipboard.read()` reported no types at
+all, and long-press Paste in the text box didn't work either. That feature has been removed.
+
+What replaced it is a "Check DCBS Cart" iPhone Shortcut on the Share Sheet. It takes a PDF and
+POSTs it as form field `file` to `/api/orders/check-cart-pdf`, which already saves the cart as
+the checked cart. Then it opens `/cart-check.html?last=1`. New `GET /api/orders/checked-cart`
+(`RecheckSavedCartAsync`) re-runs the duplicate check on the saved cart, without re-saving it,
+and returns it with its CheckedAt. The page shows that time, so a failed upload can't pass off
+an older cart as the new one.

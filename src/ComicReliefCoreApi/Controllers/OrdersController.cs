@@ -80,6 +80,14 @@ public sealed class OrdersController : ControllerBase
         return Ok(await _orders.CheckCartForDuplicatesAsync(lines, cancellationToken));
     }
 
+    /// <summary>The last checked cart, checked again - see IOrderSnapshotService.RecheckSavedCartAsync. 404 when no cart has been checked.</summary>
+    [HttpGet("checked-cart")]
+    public async Task<ActionResult<SavedCartCheck>> CheckedCart(CancellationToken cancellationToken)
+    {
+        var check = await _orders.RecheckSavedCartAsync(cancellationToken);
+        return check is null ? NotFound() : Ok(check);
+    }
+
     /// <summary>Same check from a printed DCBS cart page (a Safari full-page PDF) instead of pasted text - see DcbsCartPdfParser.</summary>
     [HttpPost("check-cart-pdf")]
     [RequestSizeLimit(50_000_000)]
