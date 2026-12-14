@@ -116,7 +116,9 @@ public class SolicitationService : ISolicitationService
 
     private async Task<List<SolicitationItem>> LoadItemsAsync(IReadOnlyList<CheckedCartLine> cart, CancellationToken ct)
     {
-        var regulars = BuildRegularPurchases(await _orderStore.GetAllFullLinesAsync(ct));
+        var orderLines = await _orderStore.GetAllFullLinesAsync(ct);
+        var regulars = BuildRegularPurchases(orderLines);
+        var orderedIssues = new OrderedIssueIndex(orderLines);
         var cartCodes = cart.Where(c => c.ProductCode is not null).Select(c => c.ProductCode!.ToUpperInvariant()).ToHashSet();
         var uncodedCartTitles = cart.Where(c => c.ProductCode is null).Select(c => c.Title).ToList();
         var rows = await _store.GetAllAsync(ct);
@@ -152,7 +154,9 @@ public class SolicitationService : ISolicitationService
                 return new SolicitationItem(
                     r.Publisher,
                     r.Item,
-                    orderedCodes.Contains(r.Item.ProductCode.ToUpperInvariant()),
+                    orderedCodes.Contains(r.Item.ProductCode.ToUpperInvariant())
+                        // Another cover of the same issue, ordered from an earlier catalog.
+                        || (!r.Item.IsFacsimileOrReprint && orderedIssues.FindSameIssue(r.Item.Title).Count > 0),
                     IsNewFirstIssueOrOneShot(r.Item),
                     r.FirstSeenAt,
                     r.FirstSeenAt == r.RefreshedAt,

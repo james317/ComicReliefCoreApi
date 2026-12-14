@@ -149,47 +149,9 @@ public class OrderSnapshotService : IOrderSnapshotService
     // this; nothing legitimate gets excluded by it.
     private const int MinNormalizedLengthToMatch = 4;
 
-    private static long OrderIdNumber(DcbsOrderSnapshotLine line) =>
-        long.TryParse(line.OrderId, out var n) ? n : 0;
-
-    // Where the series' current volume begins in order history: the last time its issue
-    // numbers dropped back to #1 or #2 (a relaunch). Confirmed live 11/15/2026: matching across
-    // volumes flagged "Vampirella (2026) #10" as a duplicate of the 2025 run's #10 (and #9 the
-    // month before) - the series relaunched at #1 in February 2026, so nothing ordered before
-    // that can be the same book. Only a drop to a low number counts, so a late variant reorder
-    // of an older issue doesn't split the run. Returns null when the pasted issue is itself a
-    // relaunch (#1/#2 against a run already past that), where nothing on file can match it.
-    private const int RelaunchMaxIssue = 2;
-
-    private static bool IsRelaunch(int issue, int runMax) => issue <= RelaunchMaxIssue && issue < runMax - 1;
-
-    private static long? RunStartOrderId(IReadOnlyList<DcbsOrderSnapshotLine> seriesHistory, int pastedIssue)
-    {
-        long runStart = 0;
-        int? runMax = null;
-        foreach (var line in seriesHistory
-            .OrderBy(OrderIdNumber)
-            .ThenBy(l => IssueNumberParser.TryParseWholeIssueNumber(l.Title)))
-        {
-            var n = IssueNumberParser.TryParseWholeIssueNumber(line.Title)!.Value;
-            if (runMax is { } max && IsRelaunch(n, max))
-            {
-                runStart = OrderIdNumber(line);
-                runMax = n;
-            }
-            else
-            {
-                runMax = Math.Max(runMax ?? n, n);
-            }
-        }
-        return runMax is { } currentMax && IsRelaunch(pastedIssue, currentMax) ? null : runStart;
-    }
-
-    // Lines with a "#<number>" match on series name plus exact issue number, within the series'
-    // current run. An exact issue number is required because Normalize() would otherwise make
-    // "#10" a character prefix of "#1005" (confirmed live 10/18/2026), and an exact series name
-    // because a looser prefix match let "Superman" pair with "Batman Superman Worlds Finest" and
-    // "Vampirella" with "Vampirella Paradise". Cancelled lines never count - you don't have them.
+    // Lines with a "#<number>" match on series name plus exact issue number within the series'
+    // current run (OrderedIssueIndex - shared with the cards' "Ordered" line). Cancelled lines
+    // never count - you don't have them.
     private static IEnumerable<DcbsOrderSnapshotLine> FindAlreadyOrdered(string pastedLine, IReadOnlyList<DcbsOrderSnapshotLine> allLines)
     {
         var live = allLines.Where(l => l.Status != DcbsShipmentStatus.Cancelled).ToList();
@@ -212,20 +174,7 @@ public class OrderSnapshotService : IOrderSnapshotService
             });
         }
 
-        var seriesKey = CartItemIdentity.SeriesKey(pastedLine);
-        if (seriesKey.Length < MinNormalizedLengthToMatch)
-        {
-            return [];
-        }
-        var seriesHistory = live
-            .Where(l => IssueNumberParser.TryParseWholeIssueNumber(l.Title) is not null && CartItemIdentity.SeriesKey(l.Title) == seriesKey)
-            .ToList();
-        if (RunStartOrderId(seriesHistory, pastedIssue.Value) is not { } runStart)
-        {
-            return [];
-        }
-        return seriesHistory.Where(l =>
-            IssueNumberParser.TryParseWholeIssueNumber(l.Title) == pastedIssue && OrderIdNumber(l) >= runStart);
+        return new OrderedIssueIndex(live).FindSameIssue(pastedLine);
     }
 
     public Task<IReadOnlyList<CartLineCheckResult>> CheckCartForDuplicatesAsync(

@@ -1574,3 +1574,17 @@ process (105MB idle, up to 170MB). Fixes:
 The combined peak is still about 200-230MB. If OCR uploads keep straining memory, the real fix
 is a 512MB VM, which is a cost decision for the user.
 
+
+## Cards said "Not ordered yet" for a late variant of an already-ordered issue (12/14/2026)
+The user asked why Odin #7 and Vampirella (2026) #5 were on Candidates as "Not ordered yet".
+Odin #7 Cvr A was ordered 11/16 (NOV2670392), and the December catalog lists only a Cvr D
+"Dorc Team-Up" variant. Vampirella (2026) #5 Cvr C was ordered in June, and the December list
+has a relisted $56 Dynamite.com-exclusive bundle of it. The cards' Ordered line matched only
+exact product codes of the covers in the *current* solicitations, and the originally ordered
+covers came from earlier catalogs, so nothing matched.
+
+Fix: the Cart Check rule (same series + exact issue number within the series' current run,
+with relaunch detection, cancelled lines excluded) moved into `OrderedIssueIndex`. It is now
+shared by Cart Check and `SolicitationService`, so `IsInLatestOrder` is also true when another
+cover of the same issue was ordered. Facsimile/reprint listings still need an exact code.
+Such late variants now drop out of Candidates, which hides already-ordered issues.
