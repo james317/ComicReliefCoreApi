@@ -36,7 +36,30 @@ public sealed class CartImageReader : ICartImageReader
     private const int PdfRenderWidth = 1320;
     private static readonly TimeSpan ToolTimeout = TimeSpan.FromSeconds(90);
 
-    public async Task<IReadOnlyList<DcbsCartPdfItem>> ReadImageAsync(byte[] image, CancellationToken ct = default)
+    // One read at a time: the VM has 256MB, and a full-page HEIC decode alone takes ~90MB.
+    private static readonly SemaphoreSlim OneAtATime = new(1, 1);
+
+    public Task<IReadOnlyList<DcbsCartPdfItem>> ReadImageAsync(byte[] image, CancellationToken ct = default) =>
+        OneAtATimeAsync(() => ReadImageCoreAsync(image, ct), ct);
+
+    public Task<IReadOnlyList<DcbsCartPdfItem>> ReadPdfAsPicturesAsync(byte[] pdf, CancellationToken ct = default) =>
+        OneAtATimeAsync(() => ReadPdfAsPicturesCoreAsync(pdf, ct), ct);
+
+    private static async Task<IReadOnlyList<DcbsCartPdfItem>> OneAtATimeAsync(
+        Func<Task<IReadOnlyList<DcbsCartPdfItem>>> read, CancellationToken ct)
+    {
+        await OneAtATime.WaitAsync(ct);
+        try
+        {
+            return await read();
+        }
+        finally
+        {
+            OneAtATime.Release();
+        }
+    }
+
+    private static async Task<IReadOnlyList<DcbsCartPdfItem>> ReadImageCoreAsync(byte[] image, CancellationToken ct)
     {
         var kind = DetectPictureKind(image)
             ?? throw new InvalidDataException("That file isn't a PDF or a screenshot picture (PNG, JPEG or HEIC).");
@@ -48,8 +71,10 @@ public sealed class CartImageReader : ICartImageReader
             await File.WriteAllBytesAsync(input, image, ct);
             if (kind == "heic")
             {
-                await RunAsync("heif-convert", ["in.heic", "in.png"], dir, ct);
-                kind = "png";
+                // To JPEG, not PNG: heif-convert peaked at 90MB vs 139MB on a full-page capture,
+                // and jpegtopnm streams where pngtopnm holds the whole picture (52MB).
+                await RunAsync("heif-convert", ["-q", "92", "in.heic", "in.jpg"], dir, ct);
+                kind = "jpg";
             }
 
             var decoder = kind == "png" ? "pngtopnm" : "jpegtopnm";
@@ -63,7 +88,7 @@ public sealed class CartImageReader : ICartImageReader
         }
     }
 
-    public async Task<IReadOnlyList<DcbsCartPdfItem>> ReadPdfAsPicturesAsync(byte[] pdf, CancellationToken ct = default)
+    private static async Task<IReadOnlyList<DcbsCartPdfItem>> ReadPdfAsPicturesCoreAsync(byte[] pdf, CancellationToken ct)
     {
         var dir = CreateWorkDir();
         try

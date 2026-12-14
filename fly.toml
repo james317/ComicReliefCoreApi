@@ -11,9 +11,16 @@ primary_region = "iad"
 
 [build]
 
+# Swap as a safety net for Cart Check's screenshot OCR (12/14/2026): a full-page HEIC
+# upload OOM-killed the 256MB machine before the decode was trimmed. Slower beats dead.
+swap_size_mb = 512
+
 [env]
   ASPNETCORE_ENVIRONMENT = "Production"
   Data__SqlitePath = "/data/comicrelief.db"
+  # Leaner .NET heap on a 256MB machine that also runs the OCR tools.
+  DOTNET_gcServer = "0"
+  DOTNET_GCConserveMemory = "5"
 
 [http_service]
   internal_port = 8080

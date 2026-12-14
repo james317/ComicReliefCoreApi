@@ -1562,3 +1562,15 @@ the assumed-1 note. Two OCR failures shaped the design:
 Single-screen screenshots read correctly but only check the items visible, and still replace
 the saved checked cart.
 
+First live run (12/14/2026, same December cart): the PNG read all 19 items correctly but took
+27s on the shared CPU. A full-page HEIC then OOM-killed the 256MB machine with a 502. Measured
+locally: `heif-convert` to PNG peaked at 139MB and `pngtopnm` at 52MB, on top of the .NET
+process (105MB idle, up to 170MB). Fixes:
+- HEIC now decodes to JPEG, which peaks at 90MB, and `jpegtopnm` streams at about 2MB.
+- Only one OCR read runs at a time (semaphore).
+- Workstation GC with `GCConserveMemory`.
+- `swap_size_mb = 512` in fly.toml, so a spike slows down instead of killing the machine.
+
+The combined peak is still about 200-230MB. If OCR uploads keep straining memory, the real fix
+is a 512MB VM, which is a cost decision for the user.
+
