@@ -284,8 +284,12 @@ public sealed class CartImageReader : ICartImageReader
             if (process.ExitCode != 0)
             {
                 var error = (await stderr).Trim();
-                throw new InvalidDataException(
-                    $"That picture couldn't be read ({Path.GetFileName(tool)}: {(error.Length > 200 ? error[..200] : error)}).");
+                if (error.Length == 0)
+                {
+                    error = (await stdout).Trim(); // some tools (older heif-convert) report on stdout
+                }
+                error = $"exit {process.ExitCode}{(error.Length > 0 ? ", " : "")}{(error.Length > 200 ? error[..200] : error)}";
+                throw new InvalidDataException($"That picture couldn't be read ({Path.GetFileName(tool)}: {error}).");
             }
             return await stdout;
         }
