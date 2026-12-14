@@ -33,6 +33,7 @@ builder.Services.AddScoped<ISolicitationService, SolicitationService>();
 builder.Services.AddScoped<IDcbsOrderSnapshotStore, DcbsOrderSnapshotStore>();
 builder.Services.AddScoped<IOrderSnapshotService, OrderSnapshotService>();
 builder.Services.AddScoped<ICheckedCartStore, CheckedCartStore>();
+builder.Services.AddSingleton<ComicReliefCoreApi.Services.CartUploadLog>();
 builder.Services.AddScoped<IIssueContinuityService, IssueContinuityService>();
 builder.Services.AddScoped<IShipmentTrackingService, ShipmentTrackingService>();
 builder.Services.AddScoped<IReadIssueStore, ReadIssueStore>();

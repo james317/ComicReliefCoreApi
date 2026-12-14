@@ -151,6 +151,7 @@ async function check() {
       return;
     }
     renderResults(results, `Checked ${results.length} line${results.length === 1 ? '' : 's'}`);
+    loadLastChecked(false);
   } catch (err) {
     console.error('[cart-check] check failed', err);
     showMessage('Check failed - see the console.', true);
@@ -198,6 +199,7 @@ async function checkPdf(file) {
   log('pdf results', results.length);
   const copies = results.reduce((sum, r) => sum + (r.quantity ?? 0), 0);
   renderResults(results, `Read ${results.length} item${results.length === 1 ? '' : 's'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) from the PDF`);
+  loadLastChecked(false);
 }
 
 async function runPdfCheck(file, button) {
@@ -224,32 +226,50 @@ pdfBtn.addEventListener('click', async () => {
 
 // --- Results from the iPhone Shortcut ----------------------------------------------------
 // The "Check DCBS Cart" Shortcut posts the shared PDF to check-cart-pdf (which saves it as the
-// checked cart) and then opens this page with ?last=1, so show that saved cart's check here.
+// checked cart) and then opens this page with ?last=1, which shows that saved cart's check.
 // Pasting a PDF was tried first (12/13/2026) - iOS Safari doesn't expose a PDF on the
 // clipboard to a web page at all, by button or by long-press Paste.
-async function showLastChecked() {
+const lastCheckCard = document.getElementById('lastCheckCard');
+const lastCheckDot = document.getElementById('lastCheckDot');
+const lastCheckText = document.getElementById('lastCheckText');
+
+// Always say which cart was checked last, and whether the newest upload failed - the Shortcut
+// can't show an error itself, it just opens this page afterwards.
+async function loadLastChecked(showResults) {
   try {
     const res = await fetch('/api/orders/checked-cart');
-    if (res.status === 404) {
-      showMessage('No cart has been checked yet.', true);
-      return;
-    }
     if (!res.ok) throw new Error(`Request failed (${res.status})`);
     const check = await res.json();
-    const when = new Date(check.checkedAt).toLocaleString();
-    const copies = check.results.reduce((sum, r) => sum + (r.quantity ?? 0), 0);
-    renderResults(check.results,
-      `Cart checked ${when}: ${check.results.length} item${check.results.length === 1 ? '' : 's'}` +
-      (copies > 0 ? ` (${copies} ${copies === 1 ? 'copy' : 'copies'})` : ''));
+    const parts = [];
+    if (check.checkedAt) {
+      const copies = check.results.reduce((sum, r) => sum + (r.quantity ?? 0), 0);
+      parts.push(`Last cart checked ${new Date(check.checkedAt).toLocaleString()}: ` +
+        `${check.results.length} item${check.results.length === 1 ? '' : 's'}` +
+        (copies > 0 ? ` (${copies} ${copies === 1 ? 'copy' : 'copies'})` : '') + '.');
+    } else {
+      parts.push('No cart has been checked yet.');
+    }
+    const upload = check.lastUpload;
+    const failedSince = upload && !upload.succeeded &&
+      (!check.checkedAt || new Date(upload.at) > new Date(check.checkedAt));
+    if (failedSince) {
+      parts.push(`The newest upload (${new Date(upload.at).toLocaleString()}) failed: ${upload.error} ` +
+        `[received ${upload.contentType || 'no type'}, ${Math.round(upload.bytes / 1024)} KB] - ` +
+        'the cart above is still the older one.');
+    }
+    lastCheckText.textContent = parts.join(' ');
+    lastCheckDot.className = `status-dot ${failedSince ? 'invalid' : check.checkedAt ? 'valid' : 'unknown'}`;
+    lastCheckCard.hidden = false;
+
+    if (showResults && check.checkedAt && !failedSince) {
+      renderResults(check.results, `Cart checked ${new Date(check.checkedAt).toLocaleString()}`);
+    }
   } catch (err) {
     console.error('[cart-check] loading last check failed', err);
-    showMessage('Could not load the last checked cart.', true);
   }
 }
 
-if (new URLSearchParams(location.search).has('last')) {
-  showLastChecked();
-}
+loadLastChecked(new URLSearchParams(location.search).has('last'));
 
 checkBtn.addEventListener('click', async () => {
   if (!cartText.value.trim()) {

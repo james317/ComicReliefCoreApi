@@ -1,4 +1,5 @@
 using ComicReliefCoreApi.App.Services;
+using ComicReliefCoreApi.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ComicReliefCoreApi.Controllers;
@@ -15,10 +16,12 @@ namespace ComicReliefCoreApi.Controllers;
 public sealed class OrdersController : ControllerBase
 {
     private readonly IOrderSnapshotService _orders;
+    private readonly CartUploadLog _uploads;
 
-    public OrdersController(IOrderSnapshotService orders)
+    public OrdersController(IOrderSnapshotService orders, CartUploadLog uploads)
     {
         _orders = orders;
+        _uploads = uploads;
     }
 
     /// <summary>Fetches up to maxOrders most recent orders from DCBS and upserts each into the stored history (default 24 - comfortably covers this account's entire ~20-order lifetime).</summary>
@@ -80,12 +83,20 @@ public sealed class OrdersController : ControllerBase
         return Ok(await _orders.CheckCartForDuplicatesAsync(lines, cancellationToken));
     }
 
-    /// <summary>The last checked cart, checked again - see IOrderSnapshotService.RecheckSavedCartAsync. 404 when no cart has been checked.</summary>
+    public sealed record CheckedCartResponse(
+        DateTime? CheckedAt, IReadOnlyList<CartLineCheckResult> Results, CartUploadAttempt? LastUpload);
+
+    /// <summary>
+    /// The last checked cart, checked again (see IOrderSnapshotService.RecheckSavedCartAsync),
+    /// plus the most recent PDF upload attempt so the page can say when one failed. CheckedAt is
+    /// null and Results empty when no cart has been checked yet.
+    /// </summary>
     [HttpGet("checked-cart")]
-    public async Task<ActionResult<SavedCartCheck>> CheckedCart(CancellationToken cancellationToken)
+    public async Task<ActionResult<CheckedCartResponse>> CheckedCart(CancellationToken cancellationToken)
     {
         var check = await _orders.RecheckSavedCartAsync(cancellationToken);
-        return check is null ? NotFound() : Ok(check);
+        return Ok(new CheckedCartResponse(
+            check?.CheckedAt, check?.Results ?? Array.Empty<CartLineCheckResult>(), _uploads.Last));
     }
 
     /// <summary>
@@ -100,12 +111,14 @@ public sealed class OrdersController : ControllerBase
     public async Task<ActionResult<IReadOnlyList<CartLineCheckResult>>> CheckCartPdf(CancellationToken cancellationToken)
     {
         var pdf = new MemoryStream();
+        string? contentType = Request.ContentType;
         if (Request.HasFormContentType)
         {
             var form = await Request.ReadFormAsync(cancellationToken);
             var file = form.Files.GetFile("file") ?? form.Files.FirstOrDefault();
             if (file is not null)
             {
+                contentType = file.ContentType;
                 await file.CopyToAsync(pdf, cancellationToken);
             }
         }
@@ -114,22 +127,31 @@ public sealed class OrdersController : ControllerBase
             await Request.Body.CopyToAsync(pdf, cancellationToken);
         }
 
+        ActionResult<IReadOnlyList<CartLineCheckResult>> Fail(string error)
+        {
+            _uploads.Record(new CartUploadAttempt(DateTime.UtcNow, contentType, pdf.Length, false, error));
+            return BadRequest(error);
+        }
+
         if (pdf.Length == 0)
         {
-            return BadRequest("File is required.");
+            return Fail("File is required.");
         }
         pdf.Position = 0;
 
         try
         {
             var results = await _orders.CheckCartPdfAsync(pdf, cancellationToken);
-            return results.Count == 0
-                ? BadRequest("No cart items found in that PDF - is it a printed DCBS cart page?")
-                : Ok(results);
+            if (results.Count == 0)
+            {
+                return Fail("No cart items found in that PDF - is it a printed DCBS cart page?");
+            }
+            _uploads.Record(new CartUploadAttempt(DateTime.UtcNow, contentType, pdf.Length, true, null));
+            return Ok(results);
         }
         catch (InvalidDataException ex)
         {
-            return BadRequest(ex.Message);
+            return Fail(ex.Message);
         }
     }
 }

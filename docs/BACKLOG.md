@@ -1518,3 +1518,10 @@ an older cart as the new one.
 The Shortcut as actually built sends "Request Body: File", which is the raw PDF as the body
 rather than a form field. `check-cart-pdf` now reads the request by hand and accepts either a
 multipart `file` field or a raw body.
+
+First real Shortcut run (12/14/2026): nothing arrived, so the saved cart stayed the 11/15 one,
+and the page said nothing either, probably because the opened URL lacked `?last=1`. Cart Check
+now always shows a status card with the last checked cart's time and counts. The newest upload
+attempt (in-memory `CartUploadLog`: time, content type, size, error) is included in
+`GET checked-cart`, and a failure newer than the saved cart turns the card red with what was
+received. `?last=1` still renders the full results, and only when the newest upload didn't fail.
