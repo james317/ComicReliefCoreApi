@@ -47,12 +47,18 @@
   <details>
     <summary>How do I get a cookie?</summary>
     <p>
-      Log into dcbservice.com in a normal browser, open DevTools' Network
-      tab, reload the page, click the first request, and copy the full
-      value of the <code>Cookie:</code> request header. See
-      <code>docs/BACKLOG.md</code> in the repo for the exact steps
-      (including how to do this from an iPad/iPhone with no computer
-      handy).
+      On a computer: log into dcbservice.com with <strong>Remember me</strong> ticked
+      (a longer-lived login), press F12 to open DevTools, go to the
+      <strong>Network</strong> tab, reload the page, click the first request to
+      dcbservice.com, and copy the whole <code>Cookie:</code> value under Request
+      Headers (a long <code>name=value; name2=value2; ...</code> string). Paste all of
+      it here - this page works fine on your phone for the pasting part.
+    </p>
+    <p>
+      iPhone/iPad Safari alone can't do it: DCBS's login cookie is hidden from page
+      scripts, and DCBS's login page has a Cloudflare captcha, so this app can't log in
+      for you either. Without a computer, the only route is a third-party iOS app that
+      inspects network traffic and shows request headers.
     </p>
   </details>
 </main>

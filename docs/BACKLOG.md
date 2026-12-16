@@ -1588,3 +1588,17 @@ with relaunch detection, cancelled lines excluded) moved into `OrderedIssueIndex
 shared by Cart Check and `SolicitationService`, so `IsInLatestOrder` is also true when another
 cover of the same issue was ordered. Facsimile/reprint listings still need an exact code.
 Such late variants now drop out of Candidates, which hides already-ordered issues.
+
+## No iPhone-only way to get a DCBS cookie (12/16/2026)
+The cookie expired again, and the user asked how to get one on iPhone. `dcbs-session.html`
+promised iPhone steps in this file, but they never existed; the page now gives the real
+desktop steps and says plainly that Safari alone can't do it.
+
+Why the app can't log in itself: `/account/login` posts UserName/Password/RememberMe plus an
+anti-forgery token, but the form carries a **Cloudflare Turnstile** captcha
+(`cf-turnstile`), so a server-side login would need a human to solve it in a real browser.
+The auth cookie (`.ASPXAUTH`, ASP.NET forms auth) is presumably HttpOnly, as is the
+`__RequestVerificationToken` cookie seen live, so a bookmarklet reading `document.cookie`
+can't get it either. Ticking "Remember me" at login should give a longer-lived ticket. The
+9/19 cookie lasted until about 11/21.
+
