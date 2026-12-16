@@ -157,6 +157,20 @@ Quoted directly rather than paraphrased, since the exact phrase
     for free every month. There was no real need to also fight the cart's
     session-routing problem on top of that.
 
+- **Re-examined 12/16/2026 - the "session routing" explanation may be wrong.** A read-only
+  `GET /cart` with the user's fresh cookie string (`.ASPXAUTH`, `customizationtoken`,
+  `DCBSCart=<guid>`) came back logged in but "Your cart is empty". That was correct at the
+  time, since order 995053 had been checked out on 12/14, so it proved nothing either way.
+  But DCBS answered every such request with a **new `ASP.NET_SessionId`**, because the
+  copied string had none. If the cart lives in that server-side session (or needs it
+  alongside `DCBSCart`), the app was always reading a fresh, empty cart. That is a simpler
+  explanation for the mismatch than multiple backend instances.
+  **To test next time the cart has items:** copy the Cookie header from the browser's
+  Network tab (not Storage) so it includes `ASP.NET_SessionId` and `DCBSCart`, then read
+  `/cart` with it and compare against the browser. If they match, Cart Check could read
+  the live cart directly with no screenshot or PDF at all. Writing to the cart stays out
+  of scope regardless.
+
 ## Open questions — ask the user, don't guess
 
 - What's being checked during "cart glance-through" - price, quantity,
